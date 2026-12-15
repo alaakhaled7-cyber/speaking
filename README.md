@@ -643,6 +643,15 @@ function lsCopyLink(){
   if (!ok && b) { try { b.focus(); b.select(); b.setSelectionRange(0, 99999); ok = document.execCommand('copy'); } catch (e) {} }
   try { toast(ok ? 'Link copied. Paste it into Safari or Chrome.' : 'Press and hold the link, choose Copy, then paste it into Safari or Chrome.'); } catch (e) {}
 }
+/* 15 Dec 2026: iPhone Chrome / app browsers and Firefox fail the speaking part far more often. Warn before the student starts. */
+function lsBrowserWarn(){
+  var u = navigator.userAgent || '', ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1);
+  if (ios && (/CriOS|FxiOS|EdgiOS|OPiOS|GSA\//.test(u) || /FBAN|FBAV|Instagram|Line\/|Snapchat|TikTok|Twitter|WhatsApp/i.test(u)))
+    return '<div class="err"><b>iPhone: please open this page in Safari.</b> The speaking part often does not work in Chrome or in app browsers on iPhone (the microphone hears you but no words are caught). Copy the link, open <b>Safari</b>, paste it and continue.<div style="margin-top:8px"><input readonly id="lsLinkBox" value="' + esc(location.href) + '" style="width:100%" onclick="this.select()"><button class="btn" style="margin-top:6px" onclick="lsCopyLink()">Copy link</button></div><p style="margin:10px 0 0;direction:rtl">على الأيفون افتح اللينك من متصفح <b>Safari</b> مش Chrome عشان المايك يشتغل. انسخ اللينك وافتحه في Safari.</p></div>';
+  if (!ios && /Firefox/.test(u))
+    return '<div class="notice"><b>Please use Chrome or Edge for the speaking part.</b> Firefox cannot turn speech into text, so your voice is recorded instead and this often fails.</div>';
+  return '';
+}
 function lsIntro(t){
   var SR = lsSR(), tts = !!window.speechSynthesis, nB = t.speak.length;
   app.innerHTML = '<div class="paper"><h2 style="margin-top:0">Part 2: Listening &amp; Speaking — ' + esc(t.name) + '</h2>' +
@@ -653,7 +662,7 @@ function lsIntro(t){
     '<li><b>🎤 Read aloud</b>: read ' + t.read.length + ' sentences once (pronunciation).</li>' +
     '<li><b>🎤 Speak</b>: answer ' + (nB > 1 ? nB + ' questions' : 'one question') + ' (' + t.speak.map(function(s){ return s.secs + ' seconds'; }).join(' and ') + '). You speak once: no pause and no second try.</li></ol>' +
     '<div class="notice">Find a quiet place. Headphones help. <b>Stay on this page while you speak</b>: if you leave the page twice, the speaking part ends.</div>' +
-    (!tts ? '<div class="err">This browser cannot read the listening aloud. <b>Copy this link and open it in Safari (iPhone) or Chrome (Android).</b> Links opened inside WhatsApp, Instagram or any app with its own built-in browser often do not work.<div style="margin-top:8px"><input readonly id="lsLinkBox" value="' + esc(location.href) + '" style="width:100%" onclick="this.select()"><button class="btn" style="margin-top:6px" onclick="lsCopyLink()">Copy link</button></div></div>' : '') +
+    lsBrowserWarn() + (!tts ? '<div class="err">This browser cannot read the listening aloud. <b>Copy this link and open it in Safari (iPhone) or Chrome (Android).</b> Links opened inside WhatsApp, Instagram or any app with its own built-in browser often do not work.<div style="margin-top:8px"><input readonly id="lsLinkBox" value="' + esc(location.href) + '" style="width:100%" onclick="this.select()"><button class="btn" style="margin-top:6px" onclick="lsCopyLink()">Copy link</button></div></div>' : '') +
     (!SR ? (window.MediaRecorder ? '<div class="notice">This browser can\'t turn speech into text, so your voice will be <b>recorded</b> and turned into text by the website. For the best result use <b>Chrome</b> (Android or laptop) or <b>Safari</b> (iPhone).</div>'
       : '<div class="err">Please open this quiz in Chrome or Safari to do the speaking part.' + (t.speakingOnly ? '' : ' You can do the listening now and the speaking later in Chrome or Safari.') + '</div>') : '') +
     '<button class="btn red" id="lsgo"' + (!tts && !t.speakingOnly ? ' disabled' : '') + '>' + (t.speakingOnly ? 'Start speaking' : 'Start listening') + '</button></div>';
@@ -999,6 +1008,7 @@ function aiBacklogBox(){
       '<div class="stat"><b>' + ns.total + '</b><span>"No speech" or "needs review" (' + ns.beforeFix + ' before 24 Oct)</span></div></div>' +
       '<p style="margin:6px 0"><b>Marker:</b> every 10 minutes, oldest first, ' + b.models + ' free models in turn' + (b.resting.length ? ' · resting now: ' + esc(b.resting.join(', ')) : ' · all ready') +
       (b.lastRun ? ' · last run ' + esc(b.lastRun.at) + ': ' + b.lastRun.r.essays + ' essays, ' + b.lastRun.r.speaking + ' speaking' + (b.lastRun.r.auto ? ', ' + b.lastRun.r.auto + ' automatic' : '') + (b.lastRun.r.stoppedEarly ? ' (stopped: every model resting)' : '') : '') + '</p>' +
+      '<p style="margin:6px 0"><b>System:</b> ' + (b.health && b.health.errors && b.health.errors.length ? '<details style="display:inline"><summary style="display:inline;color:var(--red-dark)">last ' + b.health.errors.length + ' errors logged</summary><ul class="wlist" style="font-size:12px">' + b.health.errors.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>' : 'no errors logged') + ' · last backup: ' + esc((b.health && b.health.backup) || 'none yet') + '</p>' +
       '<p style="margin:6px 0"><b>Needs review</b> (spoke, but no words): ' + (b.needsReview || 0) + ' · <button class="btn small ghost" id="aibRecheck">Re-check "no speech" rows</button></p>' +
       ((b.problems || []).length ? '<details><summary>Last AI problems (' + b.problems.length + ')</summary><ul class="wlist" style="font-size:12px">' + b.problems.map(function(x){ return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></details>' : '') +
       (ns.total ? '<details><summary>Why "no speech"?</summary><div class="two" style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><div><b>Cause</b><ul class="wlist">' + list(ns.causes) + '</ul></div><div><b>Device / browser</b><ul class="wlist">' + list(ns.browsers) + '</ul></div></div></details>' : '') +
@@ -1181,4 +1191,3 @@ else lsView();
 </script>
 </body>
 </html>
-# Speaking
